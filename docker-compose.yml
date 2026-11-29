@@ -1,0 +1,28 @@
+services:
+  api:
+    build: ./backend
+    env_file: .env
+    ports: ["8000:8000"]
+    volumes: ["dub-data:/data"]
+    depends_on: [redis, postgres]
+  worker:
+    build: ./backend
+    command: celery -A app.workers.tasks.celery worker --loglevel=INFO --concurrency=2
+    env_file: .env
+    volumes: ["dub-data:/data"]
+    depends_on: [redis, postgres]
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redis-data:/data"]
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: arabicdub
+      POSTGRES_USER: dub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+volumes:
+  dub-data:
+  redis-data:
+  postgres-data:

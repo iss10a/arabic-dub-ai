@@ -1,0 +1,39 @@
+workflows:
+  arabic-dub-ios-unsigned:
+    name: Arabic Dub AI iOS (unsigned IPA)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      vars:
+        BUNDLE_ID: com.issaalshamsi.arabicdubai
+      groups: []
+    scripts:
+      - name: Resolve Flutter packages
+        script: flutter pub get
+      - name: Run app checks before building
+        script: flutter test
+      - name: Generate iOS runner if repository has no platform scaffold
+        script: |
+          if [ ! -d ios ]; then flutter create --platforms=ios --org com.issaalshamsi .; fi
+      - name: Set bundle identifier
+        script: |
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" ios/Runner/Info.plist
+      - name: Add iOS Photos permissions for saving downloaded videos
+        script: |
+          /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryAddUsageDescription Save downloaded videos to your Photos library." ios/Runner/Info.plist || /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string Save downloaded videos to your Photos library." ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryUsageDescription Select and save videos from your Photos library." ios/Runner/Info.plist || /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string Select and save videos from your Photos library." ios/Runner/Info.plist
+      - name: Build unsigned IPA
+        script: flutter build ios --release --no-codesign --dart-define=API_BASE_URL=$API_BASE_URL --dart-define=API_TOKEN=$API_TOKEN
+      - name: Package unsigned app as IPA artifact if Flutter did not export one
+        script: |
+          if ! ls build/ios/ipa/*.ipa >/dev/null 2>&1; then
+            mkdir -p "$CM_BUILD_DIR/build/ios/ipa"
+            mkdir -p /tmp/ipa/Payload
+            cp -R build/ios/iphoneos/Runner.app /tmp/ipa/Payload/Runner.app
+            cd /tmp/ipa && zip -qr "$CM_BUILD_DIR/build/ios/ipa/ArabicDubAI-unsigned.ipa" Payload
+          fi
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/iphoneos/*.app
+      - /tmp/xcodebuild_logs/**/*.log
